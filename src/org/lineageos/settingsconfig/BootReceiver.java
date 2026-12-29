@@ -12,8 +12,6 @@ import android.content.Intent;
 import android.provider.Settings;
 import android.util.Log;
 
-import lineageos.providers.LineageSettings;
-
 import java.io.File;
 import java.io.IOException;
 
@@ -47,20 +45,23 @@ public class BootReceiver extends BroadcastReceiver {
     }
 
     private void updateConfig(Context context, int configArray) {
-        // Set current properties
         String[] rawProperties = context.getResources().getStringArray(configArray);
         for (String property : rawProperties) {
+            if (property == null || property.isEmpty()) {
+                continue;
+            }
             // Format: namespace/key=value
-            String[] kv = property.split("=");
+            String[] kv = property.split("=", 2);
             String fullKey = kv[0];
-            String[] nsKey = fullKey.split("/");
+            String[] nsKey = fullKey.split("/", 2);
+            if (nsKey.length < 2) {
+                Log.w(TAG, "Ignoring malformed settings entry: " + property);
+                continue;
+            }
 
             String namespace = nsKey[0];
             String key = nsKey[1];
-            String value = "";
-            if (kv.length > 1) {
-                value = kv[1];
-            }
+            String value = kv.length > 1 ? kv[1] : "";
 
             switch (namespace) {
                 case "global":
@@ -76,15 +77,9 @@ public class BootReceiver extends BroadcastReceiver {
                     break;
 
                 case "lineage_global":
-                    LineageSettings.Global.putString(context.getContentResolver(), key, value);
-                    break;
-
                 case "lineage_secure":
-                    LineageSettings.Secure.putString(context.getContentResolver(), key, value);
-                    break;
-
                 case "lineage_system":
-                    LineageSettings.System.putString(context.getContentResolver(), key, value);
+                    Log.w(TAG, "Skipping unsupported LineageSettings entry '" + fullKey + "'");
                     break;
 
                 default:
